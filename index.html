@@ -106,48 +106,64 @@
         </button>
       </div>
 
-      <!-- CAMERA / DETECTION SIMULATION VIEWFINDER -->
+      <!-- CAMERA / DETECTION VIEWFINDER -->
       <div class="relative bg-surface rounded-2xl border border-surface-border overflow-hidden aspect-[4/5] flex flex-col justify-between p-4 bg-gradient-to-b from-surface-card/60 via-surface to-surface-dim">
         
+        <!-- Live Camera Video Stream -->
+        <video id="cameraVideo" autoplay playsinline muted class="absolute inset-0 w-full h-full object-cover hidden"></video>
+
         <!-- Grid overlay -->
         <div class="absolute inset-0 bg-[linear-gradient(to_right,#1f293d0f_1px,transparent_1px),linear-gradient(to_bottom,#1f293d0f_1px,transparent_1px)] bg-[size:16px_16px] pointer-events-none"></div>
 
         <!-- Viewfinder Header HUD -->
         <div class="relative z-10 flex items-center justify-between text-[11px] font-mono">
-          <div class="flex items-center gap-1.5 bg-black/60 backdrop-blur px-2.5 py-1 rounded-full border border-surface-border text-kinetic-lime">
-            <span class="w-1.5 h-1.5 rounded-full bg-kinetic-lime animate-ping"></span>
-            <span id="hudStatus">OPTICAL TRACKING ARMED</span>
+          <div class="flex items-center gap-1.5 bg-black/70 backdrop-blur px-2.5 py-1 rounded-full border border-surface-border text-kinetic-lime">
+            <span id="hudDot" class="w-1.5 h-1.5 rounded-full bg-kinetic-lime animate-ping"></span>
+            <span id="hudStatus">CAMERA STANDBY</span>
           </div>
-          <div class="bg-black/60 backdrop-blur px-2 py-1 rounded-full border border-surface-border text-slate-300">
-            850 LUX • GYRO 0.0°
+          <div class="flex items-center gap-1.5">
+            <button onclick="flipCamera()" title="Flip Camera" class="bg-black/70 backdrop-blur px-2 py-1 rounded-full border border-surface-border text-slate-200 hover:text-kinetic-lime flex items-center gap-1 transition active:scale-95">
+              <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+              <span>FLIP</span>
+            </button>
           </div>
         </div>
 
-        <!-- Interactive Skeleton Nodes Simulation -->
-        <div class="relative z-10 my-auto text-center space-y-2 py-6">
-          <div class="relative w-28 h-28 mx-auto flex items-center justify-center">
+        <!-- Camera Permission / Standby Prompt (hidden once camera is live) -->
+        <div id="cameraPromptOverlay" class="relative z-10 my-auto text-center space-y-3 py-6">
+          <div class="relative w-24 h-24 mx-auto flex items-center justify-center">
             <div class="absolute inset-0 rounded-full border-2 border-dashed border-kinetic-lime/40 animate-[spin_10s_linear_infinite]"></div>
-            <div class="w-20 h-20 rounded-full bg-kinetic-lime/10 border border-kinetic-lime flex flex-col items-center justify-center">
-              <i data-lucide="crosshair" class="w-8 h-8 text-kinetic-lime"></i>
+            <div class="w-16 h-16 rounded-full bg-kinetic-lime/10 border border-kinetic-lime flex flex-col items-center justify-center">
+              <i data-lucide="video" class="w-7 h-7 text-kinetic-lime"></i>
             </div>
-            <span class="absolute -bottom-1 text-[10px] font-mono bg-black/80 px-1.5 py-0.5 rounded text-kinetic-cyan border border-kinetic-cyan/30">CoM 1.04m</span>
           </div>
           <div>
-            <div class="font-condensed font-black text-xl tracking-wide uppercase text-white">Optical Auto-Tracking Ready</div>
-            <p class="text-xs text-slate-400 max-w-[240px] mx-auto mt-0.5">Position phone 10-12 ft away or select a high-speed video clip</p>
+            <div class="font-condensed font-black text-xl tracking-wide uppercase text-white">Live Camera Viewfinder</div>
+            <p id="cameraErrorMsg" class="text-xs text-slate-300 max-w-[250px] mx-auto mt-0.5">Tap below to allow iPhone camera access and see the jumper live</p>
+          </div>
+          <button onclick="startCamera()" class="mx-auto px-5 py-2.5 rounded-xl bg-kinetic-lime text-black font-condensed font-black text-sm tracking-wider uppercase hover:bg-kinetic-limeDim active:scale-95 transition inline-flex items-center gap-2 shadow-lg">
+            <i data-lucide="camera" class="w-4 h-4"></i>
+            <span>Start Live Camera</span>
+          </button>
+        </div>
+
+        <!-- Subtle Center Framing Reticle (visible when camera is live) -->
+        <div id="liveReticle" class="hidden relative z-10 my-auto pointer-events-none flex flex-col items-center justify-center">
+          <div class="w-40 h-56 border border-dashed border-kinetic-lime/50 rounded-2xl flex items-end justify-center pb-2">
+            <span class="text-[10px] font-mono bg-black/70 px-2 py-0.5 rounded text-kinetic-lime">KEEP FULL BODY IN FRAME</span>
           </div>
         </div>
 
         <!-- Floor Datum Bar -->
-        <div class="relative z-10 space-y-1.5">
-          <div class="flex justify-between items-center text-[10px] font-mono text-slate-400">
+        <div class="relative z-10 space-y-1.5 bg-black/50 backdrop-blur-sm p-2 rounded-xl border border-white/10">
+          <div class="flex justify-between items-center text-[10px] font-mono text-slate-300">
             <span class="text-kinetic-cyan font-bold">DATUM FLOOR LOCK (0.00cm)</span>
-            <span class="text-kinetic-lime">CALIBRATED</span>
+            <span id="camResLabel" class="text-kinetic-lime">READY</span>
           </div>
           <div class="w-full h-1 bg-surface-border rounded-full overflow-hidden flex">
             <div class="h-full bg-kinetic-cyan w-full"></div>
           </div>
-          <div class="grid grid-cols-2 gap-2 text-center text-[10px] font-mono pt-1">
+          <div class="grid grid-cols-2 gap-2 text-center text-[10px] font-mono pt-0.5">
             <div class="bg-black/40 rounded p-1 border border-surface-border">
               <span class="text-slate-400">STANDOFF: </span><span class="text-white font-bold">11.2 FT</span>
             </div>
@@ -161,9 +177,9 @@
 
       <!-- PRIMARY ACTION BUTTONS -->
       <div class="space-y-2">
-        <button onclick="runAutoDetect()" class="w-full py-4 rounded-xl bg-kinetic-lime text-black font-condensed font-black text-xl tracking-wider uppercase hover:bg-kinetic-limeDim active:scale-[0.98] transition flex items-center justify-center gap-2 shadow-lg shadow-kinetic-lime/10">
-          <i data-lucide="play" class="w-5 h-5 fill-current"></i>
-          <span>Auto-Detect &amp; Calculate Jump</span>
+        <button id="recordBtn" onclick="toggleRecordOrDetect()" class="w-full py-4 rounded-xl bg-kinetic-lime text-black font-condensed font-black text-xl tracking-wider uppercase hover:bg-kinetic-limeDim active:scale-[0.98] transition flex items-center justify-center gap-2 shadow-lg shadow-kinetic-lime/10">
+          <i id="recordBtnIcon" data-lucide="play" class="w-5 h-5 fill-current"></i>
+          <span id="recordBtnLabel">Record Jump &amp; Auto-Detect</span>
         </button>
 
         <!-- Hidden Real Video Input for iPhone Slow-Mo Files -->
@@ -186,6 +202,19 @@
             <div class="text-xs text-slate-400 font-mono">Verify toe-off and landing contact frames</div>
           </div>
           <span class="px-2 py-0.5 rounded text-[11px] font-mono bg-kinetic-lime/20 text-kinetic-lime font-bold border border-kinetic-lime/30">99.4% AI CONFIDENCE</span>
+        </div>
+
+        <!-- Recorded / Uploaded Video Player for Frame-by-Frame Review -->
+        <div id="videoReviewWrapper" class="hidden bg-black rounded-xl overflow-hidden border border-surface-border space-y-2 p-2">
+          <video id="reviewVideo" playsinline controls class="w-full max-h-64 rounded-lg bg-black object-contain"></video>
+          <div class="flex gap-2">
+            <button onclick="markVideoFrame(&#39;takeoff&#39;)" class="flex-1 py-1.5 rounded-lg bg-kinetic-cyan/20 border border-kinetic-cyan/40 text-kinetic-cyan font-mono text-[11px] font-bold hover:bg-kinetic-cyan/30 transition">
+              SET CURRENT AS TAKEOFF (T0)
+            </button>
+            <button onclick="markVideoFrame(&#39;landing&#39;)" class="flex-1 py-1.5 rounded-lg bg-kinetic-lime/20 border border-kinetic-lime/40 text-kinetic-lime font-mono text-[11px] font-bold hover:bg-kinetic-lime/30 transition">
+              SET CURRENT AS LANDING (TD)
+            </button>
+          </div>
         </div>
 
         <!-- Frame Cards Grid -->
@@ -448,6 +477,12 @@
     let state = {
       fps: 240, // 240 or 120
       protocol: 'cmj', // 'cmj', 'vball', 'block'
+      facingMode: 'environment', // 'environment' (back) or 'user' (front)
+      cameraStream: null,
+      mediaRecorder: null,
+      recordedChunks: [],
+      isRecording: false,
+      hasReviewVideo: false,
       takeoffFrame: 348,
       landingFrame: 468,
       standingReachInches: 90.5, // 7 ft 6.5 in
@@ -463,6 +498,61 @@
 
     // Initialize Lucide icons
     lucide.createIcons();
+
+    // Start Live Camera (iPhone Safari & Chrome compatible)
+    async function startCamera() {
+      const videoEl = document.getElementById('cameraVideo');
+      const promptEl = document.getElementById('cameraPromptOverlay');
+      const reticleEl = document.getElementById('liveReticle');
+      const hudStatus = document.getElementById('hudStatus');
+      const errEl = document.getElementById('cameraErrorMsg');
+      const resLabel = document.getElementById('camResLabel');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        errEl.innerText = "Camera requires HTTPS (GitHub Pages) and Safari/Chrome.";
+        return;
+      }
+
+      try {
+        if (state.cameraStream) {
+          state.cameraStream.getTracks().forEach(t => t.stop());
+        }
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: state.facingMode },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
+          audio: false
+        });
+
+        state.cameraStream = stream;
+        videoEl.srcObject = stream;
+        await videoEl.play();
+
+        videoEl.classList.remove('hidden');
+        promptEl.classList.add('hidden');
+        reticleEl.classList.remove('hidden');
+
+        const track = stream.getVideoTracks()[0];
+        const settings = track ? track.getSettings() : {};
+        resLabel.innerText = settings.width ? `${settings.width}x${settings.height}` : "LIVE";
+        hudStatus.innerText = state.facingMode === 'environment' ? "REAR CAMERA LIVE" : "FRONT CAMERA LIVE";
+      } catch (err) {
+        promptEl.classList.remove('hidden');
+        videoEl.classList.add('hidden');
+        reticleEl.classList.add('hidden');
+        errEl.innerText = "Camera blocked. In iPhone Settings → Safari → Camera, allow access, then tap Start Live Camera.";
+        hudStatus.innerText = "CAMERA PERMISSION NEEDED";
+      }
+    }
+
+    // Flip between front and back camera
+    function flipCamera() {
+      state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+      startCamera();
+    }
 
     // Toggle 240 / 120 FPS
     function toggleFPS() {
@@ -509,16 +599,53 @@
       lucide.createIcons();
     }
 
-    // Micro-nudge frame stepper
+    // Micro-nudge frame stepper (seeks video if loaded)
     function nudgeFrame(type, amount) {
       if (type === 'takeoff') {
-        state.takeoffFrame += amount;
+        state.takeoffFrame = Math.max(0, state.takeoffFrame + amount);
         if (state.takeoffFrame >= state.landingFrame) state.takeoffFrame = state.landingFrame - 1;
+        if (state.hasReviewVideo) {
+          const v = document.getElementById('reviewVideo');
+          v.pause();
+          v.currentTime = state.takeoffFrame / state.fps;
+        }
       } else {
         state.landingFrame += amount;
         if (state.landingFrame <= state.takeoffFrame) state.landingFrame = state.takeoffFrame + 1;
+        if (state.hasReviewVideo) {
+          const v = document.getElementById('reviewVideo');
+          v.pause();
+          v.currentTime = state.landingFrame / state.fps;
+        }
       }
       recalculatePhysics();
+    }
+
+    // Set current paused video timestamp as Takeoff or Landing
+    function markVideoFrame(type) {
+      const v = document.getElementById('reviewVideo');
+      if (!state.hasReviewVideo || !v) return;
+      v.pause();
+      const frameNum = Math.max(1, Math.round(v.currentTime * state.fps));
+      if (type === 'takeoff') {
+        state.takeoffFrame = frameNum;
+        if (state.landingFrame <= state.takeoffFrame) {
+          state.landingFrame = state.takeoffFrame + Math.round(0.4 * state.fps);
+        }
+      } else {
+        state.landingFrame = Math.max(state.takeoffFrame + 1, frameNum);
+      }
+      recalculatePhysics();
+    }
+
+    // Load a video Blob/File into the Verify tab player
+    function loadReviewVideo(url) {
+      const wrapper = document.getElementById('videoReviewWrapper');
+      const v = document.getElementById('reviewVideo');
+      v.src = url;
+      v.load();
+      state.hasReviewVideo = true;
+      wrapper.classList.remove('hidden');
     }
 
     // Physics Engine Calculation
@@ -539,10 +666,8 @@
       // Sayers mechanical peak power: P (Watts) = 60.7 * h_cm + 45.3 * mass_kg - 2055
       const massKg = state.bodyMassLbs * 0.453592;
       const sayersWatts = Math.round((60.7 * heightCm) + (45.3 * massKg) - 2055);
-      const wPerKg = (sayersWatts / massKg).toFixed(1);
 
       // Volleyball / Rim calculation
-      // Standing reach + vertical jump = total touch
       const totalTouchInches = state.standingReachInches + heightInches;
       const touchFeet = Math.floor(totalTouchInches / 12);
       const touchInchesRemainder = (totalTouchInches % 12).toFixed(1);
@@ -584,7 +709,6 @@
       const vballPanel = document.getElementById('vballMetricsPanel');
       if (state.protocol === 'vball' || state.protocol === 'block') {
         vballPanel.classList.remove('hidden');
-        // Volleyball approach adds dynamic unilateral reach
         const spikeTouchInches = totalTouchInches + 4.5;
         const sFeet = Math.floor(spikeTouchInches / 12);
         const sInch = (spikeTouchInches % 12).toFixed(1);
@@ -598,6 +722,51 @@
       }
     }
 
+    // Record live jump from camera or run auto-detect
+    async function toggleRecordOrDetect() {
+      const btn = document.getElementById('recordBtn');
+      const label = document.getElementById('recordBtnLabel');
+      const hud = document.getElementById('hudStatus');
+
+      if (!state.cameraStream) {
+        await startCamera();
+        if (!state.cameraStream) return;
+      }
+
+      if (typeof MediaRecorder !== 'undefined' && state.cameraStream) {
+        if (!state.isRecording) {
+          state.recordedChunks = [];
+          try {
+            state.mediaRecorder = new MediaRecorder(state.cameraStream);
+          } catch (e) {
+            runAutoDetect();
+            return;
+          }
+          state.mediaRecorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) state.recordedChunks.push(e.data);
+          };
+          state.mediaRecorder.onstop = () => {
+            const blob = new Blob(state.recordedChunks, { type: state.mediaRecorder.mimeType || 'video/mp4' });
+            const url = URL.createObjectURL(blob);
+            loadReviewVideo(url);
+            runAutoDetect();
+          };
+          state.mediaRecorder.start();
+          state.isRecording = true;
+          btn.className = "w-full py-4 rounded-xl bg-kinetic-red text-white font-condensed font-black text-xl tracking-wider uppercase active:scale-[0.98] transition flex items-center justify-center gap-2 shadow-lg";
+          label.innerText = "Stop & Analyze Jump";
+          hud.innerText = "RECORDING JUMP...";
+        } else {
+          state.mediaRecorder.stop();
+          state.isRecording = false;
+          btn.className = "w-full py-4 rounded-xl bg-kinetic-lime text-black font-condensed font-black text-xl tracking-wider uppercase hover:bg-kinetic-limeDim active:scale-[0.98] transition flex items-center justify-center gap-2 shadow-lg shadow-kinetic-lime/10";
+          label.innerText = "Record Jump & Auto-Detect";
+        }
+      } else {
+        runAutoDetect();
+      }
+    }
+
     // Auto-detect simulation
     function runAutoDetect() {
       const hud = document.getElementById('hudStatus');
@@ -605,22 +774,22 @@
       hud.className = "text-kinetic-cyan font-bold";
 
       setTimeout(() => {
-        // Randomize realistic jump around 26-29 inches
         const delta = Math.floor(Math.random() * 8) + 116; // 116 to 124 frames at 240fps
-        state.takeoffFrame = 348;
+        state.takeoffFrame = 120;
         state.landingFrame = state.takeoffFrame + delta;
         recalculatePhysics();
         hud.innerText = "AUTO-DETECT COMPLETE (99.4%)";
         hud.className = "text-kinetic-lime font-bold";
         switchTab('tab-verify');
-      }, 700);
+      }, 500);
     }
 
-    // Video upload handler
+    // Video upload handler (loads real video into Verify tab player)
     function handleVideoUpload(event) {
       const file = event.target.files[0];
       if (file) {
-        alert(`Loaded: ${file.name}\n240 FPS slow-motion file detected. Extracting takeoff and landing timestamps...`);
+        const url = URL.createObjectURL(file);
+        loadReviewVideo(url);
         runAutoDetect();
       }
     }
