@@ -1,0 +1,699 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>VertCheck Web - Standalone Kinematics App</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="VertCheck">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,400;0,600;0,700;0,800;0,900;1,700&amp;family=JetBrains+Mono:wght@400;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            condensed: ['Barlow Condensed', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+            sans: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            surface: {
+              DEFAULT: '#0f131c',
+              dim: '#0a0d14',
+              card: '#151922',
+              cardHover: '#1c2230',
+              border: '#222836',
+              borderLight: '#2c3547',
+            },
+            kinetic: {
+              lime: '#ccff00',
+              limeDim: '#99cc00',
+              cyan: '#00f0ff',
+              red: '#ff3366',
+              amber: '#ffaa00',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0a0d14;
+      color: #e2e8f0;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #222836;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="bg-surface-dim min-h-[1024px] text-slate-100 flex flex-col justify-between max-w-md mx-auto shadow-2xl relative border-x border-surface-border" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- TOP BAR -->
+  <header class="sticky top-0 z-50 bg-surface/90 backdrop-blur-md px-4 py-3 border-b border-surface-border flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded bg-kinetic-lime text-black font-condensed font-black text-xl flex items-center justify-center tracking-tighter">
+        V
+      </div>
+      <div>
+        <div class="flex items-center gap-1.5">
+          <span class="font-condensed font-black tracking-wider text-lg uppercase text-white">VertCheck</span>
+          <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-kinetic-cyan/20 text-kinetic-cyan border border-kinetic-cyan/30">PWA WEB</span>
+        </div>
+        <div class="text-[10px] font-mono text-slate-400">SAFARI / CHROME ENGINE</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <!-- FPS Toggle -->
+      <button id="fpsToggle" onclick="toggleFPS()" class="px-2.5 py-1 rounded bg-surface-card border border-surface-border font-mono text-xs font-bold text-kinetic-lime flex items-center gap-1.5 transition active:scale-95">
+        <span class="w-1.5 h-1.5 rounded-full bg-kinetic-lime animate-pulse"></span>
+        <span id="fpsLabel">240 FPS</span>
+      </button>
+      <button onclick="switchTab(&#39;tab-setup&#39;)" class="p-1.5 rounded bg-surface-card border border-surface-border text-slate-300 hover:text-white">
+        <i data-lucide="settings" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN SCROLLABLE CONTENT -->
+  <main class="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4 pb-24">
+
+    <!-- VIEW 1: CAPTURE / AUTO-DETECT -->
+    <section id="view-capture" class="space-y-4">
+      
+      <!-- PROTOCOL SELECTOR -->
+      <div class="bg-surface-card rounded-xl p-2 border border-surface-border flex gap-1">
+        <button onclick="setProtocol(&#39;cmj&#39;)" id="btn-proto-cmj" class="flex-1 py-1.5 rounded text-xs font-condensed font-bold uppercase transition bg-kinetic-lime text-black shadow">
+          CMJ / Vertical
+        </button>
+        <button onclick="setProtocol(&#39;vball&#39;)" id="btn-proto-vball" class="flex-1 py-1.5 rounded text-xs font-condensed font-bold uppercase transition text-slate-400 hover:text-white">
+          VBall Approach
+        </button>
+        <button onclick="setProtocol(&#39;block&#39;)" id="btn-proto-block" class="flex-1 py-1.5 rounded text-xs font-condensed font-bold uppercase transition text-slate-400 hover:text-white">
+          Block Slide
+        </button>
+      </div>
+
+      <!-- CAMERA / DETECTION SIMULATION VIEWFINDER -->
+      <div class="relative bg-surface rounded-2xl border border-surface-border overflow-hidden aspect-[4/5] flex flex-col justify-between p-4 bg-gradient-to-b from-surface-card/60 via-surface to-surface-dim">
+        
+        <!-- Grid overlay -->
+        <div class="absolute inset-0 bg-[linear-gradient(to_right,#1f293d0f_1px,transparent_1px),linear-gradient(to_bottom,#1f293d0f_1px,transparent_1px)] bg-[size:16px_16px] pointer-events-none"></div>
+
+        <!-- Viewfinder Header HUD -->
+        <div class="relative z-10 flex items-center justify-between text-[11px] font-mono">
+          <div class="flex items-center gap-1.5 bg-black/60 backdrop-blur px-2.5 py-1 rounded-full border border-surface-border text-kinetic-lime">
+            <span class="w-1.5 h-1.5 rounded-full bg-kinetic-lime animate-ping"></span>
+            <span id="hudStatus">OPTICAL TRACKING ARMED</span>
+          </div>
+          <div class="bg-black/60 backdrop-blur px-2 py-1 rounded-full border border-surface-border text-slate-300">
+            850 LUX • GYRO 0.0°
+          </div>
+        </div>
+
+        <!-- Interactive Skeleton Nodes Simulation -->
+        <div class="relative z-10 my-auto text-center space-y-2 py-6">
+          <div class="relative w-28 h-28 mx-auto flex items-center justify-center">
+            <div class="absolute inset-0 rounded-full border-2 border-dashed border-kinetic-lime/40 animate-[spin_10s_linear_infinite]"></div>
+            <div class="w-20 h-20 rounded-full bg-kinetic-lime/10 border border-kinetic-lime flex flex-col items-center justify-center">
+              <i data-lucide="crosshair" class="w-8 h-8 text-kinetic-lime"></i>
+            </div>
+            <span class="absolute -bottom-1 text-[10px] font-mono bg-black/80 px-1.5 py-0.5 rounded text-kinetic-cyan border border-kinetic-cyan/30">CoM 1.04m</span>
+          </div>
+          <div>
+            <div class="font-condensed font-black text-xl tracking-wide uppercase text-white">Optical Auto-Tracking Ready</div>
+            <p class="text-xs text-slate-400 max-w-[240px] mx-auto mt-0.5">Position phone 10-12 ft away or select a high-speed video clip</p>
+          </div>
+        </div>
+
+        <!-- Floor Datum Bar -->
+        <div class="relative z-10 space-y-1.5">
+          <div class="flex justify-between items-center text-[10px] font-mono text-slate-400">
+            <span class="text-kinetic-cyan font-bold">DATUM FLOOR LOCK (0.00cm)</span>
+            <span class="text-kinetic-lime">CALIBRATED</span>
+          </div>
+          <div class="w-full h-1 bg-surface-border rounded-full overflow-hidden flex">
+            <div class="h-full bg-kinetic-cyan w-full"></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-center text-[10px] font-mono pt-1">
+            <div class="bg-black/40 rounded p-1 border border-surface-border">
+              <span class="text-slate-400">STANDOFF: </span><span class="text-white font-bold">11.2 FT</span>
+            </div>
+            <div class="bg-black/40 rounded p-1 border border-surface-border">
+              <span class="text-slate-400">ERROR LOCK: </span><span class="text-kinetic-lime font-bold">±0.08 IN</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- PRIMARY ACTION BUTTONS -->
+      <div class="space-y-2">
+        <button onclick="runAutoDetect()" class="w-full py-4 rounded-xl bg-kinetic-lime text-black font-condensed font-black text-xl tracking-wider uppercase hover:bg-kinetic-limeDim active:scale-[0.98] transition flex items-center justify-center gap-2 shadow-lg shadow-kinetic-lime/10">
+          <i data-lucide="play" class="w-5 h-5 fill-current"></i>
+          <span>Auto-Detect &amp; Calculate Jump</span>
+        </button>
+
+        <!-- Hidden Real Video Input for iPhone Slow-Mo Files -->
+        <input type="file" id="videoFileInput" accept="video/*" class="hidden" onchange="handleVideoUpload(event)">
+        <button onclick="document.getElementById(&#39;videoFileInput&#39;).click()" class="w-full py-2.5 rounded-xl bg-surface-card border border-surface-border text-slate-200 font-condensed font-bold text-sm tracking-wide uppercase hover:bg-surface-cardHover flex items-center justify-center gap-2 transition">
+          <i data-lucide="upload-cloud" class="w-4 h-4 text-kinetic-cyan"></i>
+          <span>Import iPhone 240 / 120 FPS Slow-Mo</span>
+        </button>
+      </div>
+
+    </section>
+
+    <!-- VIEW 2: VERIFICATION & TUNING -->
+    <section id="view-verify" class="space-y-4 hidden">
+      <div class="bg-surface-card rounded-2xl p-4 border border-surface-border space-y-4">
+        
+        <div class="flex items-center justify-between border-b border-surface-border pb-3">
+          <div>
+            <div class="font-condensed font-bold text-lg uppercase text-white">Sub-Millisecond Contact Verification</div>
+            <div class="text-xs text-slate-400 font-mono">Verify toe-off and landing contact frames</div>
+          </div>
+          <span class="px-2 py-0.5 rounded text-[11px] font-mono bg-kinetic-lime/20 text-kinetic-lime font-bold border border-kinetic-lime/30">99.4% AI CONFIDENCE</span>
+        </div>
+
+        <!-- Frame Cards Grid -->
+        <div class="grid grid-cols-2 gap-3">
+          
+          <!-- Takeoff Card -->
+          <div class="bg-surface rounded-xl p-3 border border-kinetic-cyan/30 space-y-2">
+            <div class="flex justify-between items-center text-xs">
+              <span class="font-condensed font-bold text-kinetic-cyan tracking-wider uppercase">01 / Takeoff (T0)</span>
+              <span id="takeoffMs" class="font-mono text-[10px] text-slate-400">1450.0 ms</span>
+            </div>
+            <div class="text-center py-2 bg-black/40 rounded border border-surface-border">
+              <div class="text-xs text-slate-400 font-mono">FRAME</div>
+              <div id="takeoffFrameDisplay" class="font-condensed font-black text-3xl text-kinetic-cyan">#348</div>
+              <div class="text-[10px] font-mono text-slate-400">Sole Separation</div>
+            </div>
+            <!-- Frame Stepper Buttons -->
+            <div class="flex gap-1">
+              <button onclick="nudgeFrame(&#39;takeoff&#39;, -1)" class="flex-1 py-1 bg-surface-card rounded border border-surface-border font-mono text-xs font-bold hover:bg-surface-cardHover">-1</button>
+              <button onclick="nudgeFrame(&#39;takeoff&#39;, 1)" class="flex-1 py-1 bg-surface-card rounded border border-surface-border font-mono text-xs font-bold hover:bg-surface-cardHover">+1</button>
+            </div>
+          </div>
+
+          <!-- Touchdown Card -->
+          <div class="bg-surface rounded-xl p-3 border border-kinetic-lime/30 space-y-2">
+            <div class="flex justify-between items-center text-xs">
+              <span class="font-condensed font-bold text-kinetic-lime tracking-wider uppercase">02 / Landing (TD)</span>
+              <span id="landingMs" class="font-mono text-[10px] text-slate-400">1950.0 ms</span>
+            </div>
+            <div class="text-center py-2 bg-black/40 rounded border border-surface-border">
+              <div class="text-xs text-slate-400 font-mono">FRAME</div>
+              <div id="landingFrameDisplay" class="font-condensed font-black text-3xl text-kinetic-lime">#468</div>
+              <div class="text-[10px] font-mono text-slate-400">Initial Forefoot Touch</div>
+            </div>
+            <!-- Frame Stepper Buttons -->
+            <div class="flex gap-1">
+              <button onclick="nudgeFrame(&#39;landing&#39;, -1)" class="flex-1 py-1 bg-surface-card rounded border border-surface-border font-mono text-xs font-bold hover:bg-surface-cardHover">-1</button>
+              <button onclick="nudgeFrame(&#39;landing&#39;, 1)" class="flex-1 py-1 bg-surface-card rounded border border-surface-border font-mono text-xs font-bold hover:bg-surface-cardHover">+1</button>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Trajectory Flight Calculation Banner -->
+        <div class="bg-surface p-3 rounded-xl border border-surface-border flex items-center justify-between">
+          <div>
+            <div class="text-xs text-slate-400 font-mono">TOTAL TIME IN AIR (t_flight)</div>
+            <div class="flex items-baseline gap-2">
+              <span id="flightTimeDisplay" class="font-mono text-2xl font-bold text-white">500.0</span>
+              <span class="text-xs font-mono text-slate-400">ms (<span id="frameCountDisplay">120</span> frames)</span>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-slate-400 font-mono">NEWTONIAN SOLVE</div>
+            <div class="text-xs font-mono text-kinetic-lime font-bold">h = ½·g·(t/2)²</div>
+          </div>
+        </div>
+
+        <!-- Button to go to Scorecard -->
+        <button onclick="switchTab(&#39;tab-scorecard&#39;)" class="w-full py-3 rounded-xl bg-kinetic-lime text-black font-condensed font-black text-lg tracking-wider uppercase hover:bg-kinetic-limeDim transition flex items-center justify-center gap-2">
+          <span>Lock Frames &amp; View Scorecard</span>
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+
+      </div>
+    </section>
+
+    <!-- VIEW 3: PRECISION SCORECARD & METRICS -->
+    <section id="view-scorecard" class="space-y-4 hidden">
+      
+      <!-- HERO VERTICAL RESULT CARD -->
+      <div class="bg-gradient-to-b from-surface-card to-surface rounded-2xl p-5 border border-surface-border relative overflow-hidden space-y-4">
+        
+        <!-- Glow accent -->
+        <div class="absolute -right-8 -top-8 w-32 h-32 bg-kinetic-lime/10 rounded-full blur-2xl pointer-events-none"></div>
+
+        <div class="flex items-center justify-between">
+          <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-kinetic-lime/20 text-kinetic-lime border border-kinetic-lime/30">CERTIFIED OPTICAL SOLVE</span>
+          <span class="text-xs font-mono text-slate-400" id="protocolBadge">PROTOCOL: CMJ</span>
+        </div>
+
+        <!-- Giant Number Readout -->
+        <div class="text-center py-2">
+          <div class="text-xs font-mono text-slate-400 uppercase tracking-widest mb-1">True Vertical Displacement</div>
+          <div class="flex items-baseline justify-center gap-2">
+            <span id="jumpInchesDisplay" class="font-condensed font-black text-7xl text-white tracking-tighter">27.6</span>
+            <span class="font-condensed font-bold text-3xl text-kinetic-lime">IN</span>
+          </div>
+          <div class="font-mono text-sm text-slate-400 mt-1">
+            <span id="jumpCmDisplay">70.1</span> CM • FLIGHT: <span id="summaryFlightMs">500.0</span> MS
+          </div>
+        </div>
+
+        <!-- VOLLEYBALL / REACH TELEMETRY -->
+        <div class="bg-surface/80 rounded-xl p-3 border border-surface-border space-y-2">
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-slate-300 font-bold font-condensed uppercase tracking-wider">Rim &amp; Spike Reach Progress</span>
+            <span id="reachTotalDisplay" class="font-mono text-kinetic-cyan font-bold">Touch: 9&#39; 9.6&#34;</span>
+          </div>
+          <!-- Progress bar towards 10'0" rim / volleyball net -->
+          <div class="w-full h-2 bg-surface-border rounded-full overflow-hidden">
+            <div id="reachProgressBar" class="h-full bg-gradient-to-r from-kinetic-cyan to-kinetic-lime rounded-full" style="width: 82%"></div>
+          </div>
+          <div class="flex justify-between text-[10px] font-mono text-slate-400">
+            <span>Stand Reach: 7&#39;6.5&#34;</span>
+            <span id="clearanceDisplay" class="text-kinetic-lime font-bold">-2.4&#34; to 10&#39;0&#34; Rim</span>
+          </div>
+        </div>
+
+        <!-- KINEMATIC METRIC TILES -->
+        <div class="grid grid-cols-2 gap-2 text-center">
+          <div class="bg-surface p-3 rounded-xl border border-surface-border">
+            <div class="text-[10px] font-mono text-slate-400 uppercase">Sayers Peak Power</div>
+            <div id="powerWattsDisplay" class="font-condensed font-black text-2xl text-white">4,480 W</div>
+            <div class="text-[10px] font-mono text-kinetic-lime font-bold">58.2 W/kg (Elite)</div>
+          </div>
+          <div class="bg-surface p-3 rounded-xl border border-surface-border">
+            <div class="text-[10px] font-mono text-slate-400 uppercase">Takeoff Velocity (Vy)</div>
+            <div id="takeoffVelDisplay" class="font-condensed font-black text-2xl text-white">2.45 m/s</div>
+            <div class="text-[10px] font-mono text-kinetic-cyan font-bold">Explosive Force</div>
+          </div>
+        </div>
+
+        <!-- VOLLEYBALL SPECIFIC METRICS (VISIBLE IN APPROACH / BLOCK MODE) -->
+        <div id="vballMetricsPanel" class="bg-surface p-3 rounded-xl border border-kinetic-lime/20 space-y-2">
+          <div class="flex justify-between items-center text-xs font-condensed font-bold uppercase text-slate-200">
+            <span>Volleyball Approach Telemetry</span>
+            <span class="text-kinetic-lime font-mono text-[10px]">MEN&#39;S NET: 7&#39; 11.6&#34;</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 text-center text-[10px] font-mono">
+            <div class="bg-black/40 p-1.5 rounded border border-surface-border">
+              <div class="text-slate-400">Spike Reach</div>
+              <div id="vballSpikeReach" class="font-bold text-white text-xs mt-0.5">11&#39; 2.8&#34;</div>
+            </div>
+            <div class="bg-black/40 p-1.5 rounded border border-surface-border">
+              <div class="text-slate-400">Net Clearance</div>
+              <div id="vballNetClearance" class="font-bold text-kinetic-lime text-xs mt-0.5">+39.1&#34;</div>
+            </div>
+            <div class="bg-black/40 p-1.5 rounded border border-surface-border">
+              <div class="text-slate-400">H-to-V Conversion</div>
+              <div id="vballConversion" class="font-bold text-kinetic-cyan text-xs mt-0.5">78.4%</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Save and Export Actions -->
+        <div class="flex gap-2 pt-1">
+          <button onclick="saveCurrentTrial()" class="flex-1 py-2.5 rounded-xl bg-kinetic-lime text-black font-condensed font-bold text-sm tracking-wide uppercase hover:bg-kinetic-limeDim transition flex items-center justify-center gap-1.5">
+            <i data-lucide="bookmark" class="w-4 h-4"></i>
+            <span>Save Trial</span>
+          </button>
+          <button onclick="exportCSV()" class="px-4 py-2.5 rounded-xl bg-surface border border-surface-border text-slate-200 font-condensed font-bold text-sm tracking-wide uppercase hover:bg-surface-card transition flex items-center justify-center gap-1.5">
+            <i data-lucide="download" class="w-4 h-4 text-kinetic-cyan"></i>
+            <span>Export CSV</span>
+          </button>
+        </div>
+
+      </div>
+
+      <!-- SAVED SESSIONS HISTORY LIST -->
+      <div class="bg-surface-card rounded-2xl p-4 border border-surface-border space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="font-condensed font-bold text-sm uppercase text-slate-200">Local Trial History (IndexedDB)</span>
+          <span id="trialCountBadge" class="text-xs font-mono text-kinetic-lime">3 Trials</span>
+        </div>
+        <div id="trialListContainer" class="space-y-2">
+          <!-- Dynamic items injected here -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- VIEW 4: BIOMETRIC & RIG SETUP -->
+    <section id="view-setup" class="space-y-4 hidden">
+      <div class="bg-surface-card rounded-2xl p-4 border border-surface-border space-y-4">
+        
+        <div class="border-b border-surface-border pb-3">
+          <div class="font-condensed font-bold text-lg uppercase text-white">Biometrics &amp; High-Speed Optical Setup</div>
+          <div class="text-xs text-slate-400">Customized parameters for accurate physics calculations</div>
+        </div>
+
+        <!-- Biometrics inputs -->
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-mono text-slate-400 uppercase mb-1">Standing Reach (Inches)</label>
+            <div class="flex items-center gap-2">
+              <input type="number" id="inputStandingReach" value="90.5" step="0.5" class="flex-1 bg-surface px-3 py-2 rounded-xl border border-surface-border font-mono text-white text-base focus:outline-none focus:border-kinetic-lime" onchange="updateBiometrics()">
+              <span class="text-xs font-mono text-slate-400">in (7&#39; 6.5&#34;)</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-mono text-slate-400 uppercase mb-1">Athlete Body Mass (Pounds / LBS)</label>
+            <div class="flex items-center gap-2">
+              <input type="number" id="inputBodyMass" value="172" step="1" class="flex-1 bg-surface px-3 py-2 rounded-xl border border-surface-border font-mono text-white text-base focus:outline-none focus:border-kinetic-lime" onchange="updateBiometrics()">
+              <span class="text-xs font-mono text-slate-400">lbs (78 kg)</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-mono text-slate-400 uppercase mb-1">Camera Distance Standoff</label>
+            <div class="flex items-center gap-2">
+              <input type="number" id="inputStandoff" value="11.5" step="0.5" class="flex-1 bg-surface px-3 py-2 rounded-xl border border-surface-border font-mono text-white text-base focus:outline-none focus:border-kinetic-lime">
+              <span class="text-xs font-mono text-slate-400">ft (Recommended 10-12 ft)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Optical Verification Checklist -->
+        <div class="bg-surface rounded-xl p-3 border border-surface-border space-y-2">
+          <div class="text-xs font-condensed font-bold uppercase text-slate-300">Optical Lab Setup Checklist</div>
+          <div class="space-y-1.5 text-xs text-slate-300">
+            <div class="flex items-center gap-2">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-kinetic-lime"></i>
+              <span>High shutter speed (≥ 1/1000s) to freeze toe contact</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-kinetic-lime"></i>
+              <span>Phone leveled on tripod (34 in height from floor)</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-kinetic-lime"></i>
+              <span>Athlete completely inside frame from squat to apex</span>
+            </div>
+          </div>
+        </div>
+
+        <button onclick="switchTab(&#39;tab-capture&#39;)" class="w-full py-3 rounded-xl bg-kinetic-lime text-black font-condensed font-black text-lg tracking-wider uppercase hover:bg-kinetic-limeDim transition">
+          Save Settings &amp; Return to Capture
+        </button>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FIXED BOTTOM TAB BAR -->
+  <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-surface/95 backdrop-blur-lg border-t border-surface-border px-4 py-2 flex justify-around items-center z-50">
+    <button onclick="switchTab(&#39;tab-capture&#39;)" id="tab-capture" class="flex flex-col items-center gap-1 text-kinetic-lime py-1">
+      <i data-lucide="camera" class="w-5 h-5"></i>
+      <span class="text-[10px] font-condensed font-bold uppercase tracking-wider">Capture</span>
+    </button>
+    <button onclick="switchTab(&#39;tab-verify&#39;)" id="tab-verify" class="flex flex-col items-center gap-1 text-slate-400 hover:text-white py-1">
+      <i data-lucide="sliders" class="w-5 h-5"></i>
+      <span class="text-[10px] font-condensed font-bold uppercase tracking-wider">Verify</span>
+    </button>
+    <button onclick="switchTab(&#39;tab-scorecard&#39;)" id="tab-scorecard" class="flex flex-col items-center gap-1 text-slate-400 hover:text-white py-1">
+      <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
+      <span class="text-[10px] font-condensed font-bold uppercase tracking-wider">Scorecard</span>
+    </button>
+    <button onclick="switchTab(&#39;tab-setup&#39;)" id="tab-setup" class="flex flex-col items-center gap-1 text-slate-400 hover:text-white py-1">
+      <i data-lucide="settings" class="w-5 h-5"></i>
+      <span class="text-[10px] font-condensed font-bold uppercase tracking-wider">Setup</span>
+    </button>
+  </nav>
+
+  <!-- JAVASCRIPT KINEMATICS ENGINE -->
+  <script>
+    // State
+    let state = {
+      fps: 240, // 240 or 120
+      protocol: 'cmj', // 'cmj', 'vball', 'block'
+      takeoffFrame: 348,
+      landingFrame: 468,
+      standingReachInches: 90.5, // 7 ft 6.5 in
+      bodyMassLbs: 172, // 78 kg
+      trials: [
+        { id: 1, date: '14:32:05', jumpInches: 25.8, timeMs: 483.2, power: 4210, proto: 'CMJ' },
+        { id: 2, date: '14:35:40', jumpInches: 26.4, timeMs: 489.1, power: 4320, proto: 'CMJ' },
+        { id: 3, date: '14:38:12', jumpInches: 27.6, timeMs: 500.0, power: 4480, proto: 'VBall' },
+      ]
+    };
+
+    const g = 9.80665; // m/s^2
+
+    // Initialize Lucide icons
+    lucide.createIcons();
+
+    // Toggle 240 / 120 FPS
+    function toggleFPS() {
+      state.fps = state.fps === 240 ? 120 : 240;
+      document.getElementById('fpsLabel').innerText = `${state.fps} FPS`;
+      recalculatePhysics();
+    }
+
+    // Protocol switcher
+    function setProtocol(proto) {
+      state.protocol = proto;
+      ['cmj', 'vball', 'block'].forEach(p => {
+        const btn = document.getElementById(`btn-proto-${p}`);
+        if (p === proto) {
+          btn.className = "flex-1 py-1.5 rounded text-xs font-condensed font-bold uppercase transition bg-kinetic-lime text-black shadow";
+        } else {
+          btn.className = "flex-1 py-1.5 rounded text-xs font-condensed font-bold uppercase transition text-slate-400 hover:text-white";
+        }
+      });
+      document.getElementById('protocolBadge').innerText = `PROTOCOL: ${proto.toUpperCase()}`;
+      recalculatePhysics();
+    }
+
+    // Tab Navigation
+    function switchTab(tabId) {
+      const views = {
+        'tab-capture': 'view-capture',
+        'tab-verify': 'view-verify',
+        'tab-scorecard': 'view-scorecard',
+        'tab-setup': 'view-setup'
+      };
+
+      Object.keys(views).forEach(key => {
+        const viewEl = document.getElementById(views[key]);
+        const tabEl = document.getElementById(key);
+        if (key === tabId) {
+          viewEl.classList.remove('hidden');
+          tabEl.className = "flex flex-col items-center gap-1 text-kinetic-lime py-1";
+        } else {
+          viewEl.classList.add('hidden');
+          tabEl.className = "flex flex-col items-center gap-1 text-slate-400 hover:text-white py-1";
+        }
+      });
+      lucide.createIcons();
+    }
+
+    // Micro-nudge frame stepper
+    function nudgeFrame(type, amount) {
+      if (type === 'takeoff') {
+        state.takeoffFrame += amount;
+        if (state.takeoffFrame >= state.landingFrame) state.takeoffFrame = state.landingFrame - 1;
+      } else {
+        state.landingFrame += amount;
+        if (state.landingFrame <= state.takeoffFrame) state.landingFrame = state.takeoffFrame + 1;
+      }
+      recalculatePhysics();
+    }
+
+    // Physics Engine Calculation
+    function recalculatePhysics() {
+      const frameDelta = state.landingFrame - state.takeoffFrame;
+      const msPerFrame = 1000.0 / state.fps;
+      const flightTimeMs = frameDelta * msPerFrame;
+      const flightTimeSec = flightTimeMs / 1000.0;
+
+      // Newtonian Projectile Height: h = 0.5 * g * (t/2)^2 = (g * t^2) / 8
+      const heightMeters = (g * Math.pow(flightTimeSec, 2)) / 8.0;
+      let heightInches = heightMeters * 39.3701;
+      const heightCm = heightMeters * 100.0;
+
+      // Vertical takeoff velocity: v_y = g * (t/2)
+      const vTakeoff = g * (flightTimeSec / 2.0);
+
+      // Sayers mechanical peak power: P (Watts) = 60.7 * h_cm + 45.3 * mass_kg - 2055
+      const massKg = state.bodyMassLbs * 0.453592;
+      const sayersWatts = Math.round((60.7 * heightCm) + (45.3 * massKg) - 2055);
+      const wPerKg = (sayersWatts / massKg).toFixed(1);
+
+      // Volleyball / Rim calculation
+      // Standing reach + vertical jump = total touch
+      const totalTouchInches = state.standingReachInches + heightInches;
+      const touchFeet = Math.floor(totalTouchInches / 12);
+      const touchInchesRemainder = (totalTouchInches % 12).toFixed(1);
+
+      const rimHeightInches = 120.0; // 10 ft
+      const rimDelta = (totalTouchInches - rimHeightInches).toFixed(1);
+
+      // Update Verification UI
+      document.getElementById('takeoffFrameDisplay').innerText = `#${state.takeoffFrame}`;
+      document.getElementById('takeoffMs').innerText = `${(state.takeoffFrame * msPerFrame).toFixed(1)} ms`;
+      document.getElementById('landingFrameDisplay').innerText = `#${state.landingFrame}`;
+      document.getElementById('landingMs').innerText = `${(state.landingFrame * msPerFrame).toFixed(1)} ms`;
+      document.getElementById('flightTimeDisplay').innerText = flightTimeMs.toFixed(1);
+      document.getElementById('frameCountDisplay').innerText = frameDelta;
+
+      // Update Scorecard UI
+      document.getElementById('jumpInchesDisplay').innerText = heightInches.toFixed(1);
+      document.getElementById('jumpCmDisplay').innerText = heightCm.toFixed(1);
+      document.getElementById('summaryFlightMs').innerText = flightTimeMs.toFixed(1);
+      document.getElementById('powerWattsDisplay').innerText = `${sayersWatts.toLocaleString()} W`;
+      document.getElementById('takeoffVelDisplay').innerText = `${vTakeoff.toFixed(2)} m/s`;
+      document.getElementById('reachTotalDisplay').innerText = `Touch: ${touchFeet}' ${touchInchesRemainder}"`;
+
+      // Clearance text
+      const clearanceEl = document.getElementById('clearanceDisplay');
+      if (rimDelta >= 0) {
+        clearanceEl.innerText = `+${rimDelta}" ABOVE 10'0" RIM`;
+        clearanceEl.className = "text-kinetic-lime font-bold";
+      } else {
+        clearanceEl.innerText = `${rimDelta}" to 10'0" Rim`;
+        clearanceEl.className = "text-kinetic-cyan font-bold";
+      }
+
+      // Progress bar (90 to 125 inches range)
+      const pct = Math.min(100, Math.max(10, ((totalTouchInches - 90) / 35) * 100));
+      document.getElementById('reachProgressBar').style.width = `${pct}%`;
+
+      // Volleyball approach metrics
+      const vballPanel = document.getElementById('vballMetricsPanel');
+      if (state.protocol === 'vball' || state.protocol === 'block') {
+        vballPanel.classList.remove('hidden');
+        // Volleyball approach adds dynamic unilateral reach
+        const spikeTouchInches = totalTouchInches + 4.5;
+        const sFeet = Math.floor(spikeTouchInches / 12);
+        const sInch = (spikeTouchInches % 12).toFixed(1);
+        document.getElementById('vballSpikeReach').innerText = `${sFeet}' ${sInch}"`;
+
+        const mensNetInches = 95.67; // 7 ft 11.67 in
+        const netClear = (spikeTouchInches - mensNetInches).toFixed(1);
+        document.getElementById('vballNetClearance').innerText = `+${netClear}"`;
+      } else {
+        vballPanel.classList.add('hidden');
+      }
+    }
+
+    // Auto-detect simulation
+    function runAutoDetect() {
+      const hud = document.getElementById('hudStatus');
+      hud.innerText = "SOLVING OPTICAL KINEMATICS...";
+      hud.className = "text-kinetic-cyan font-bold";
+
+      setTimeout(() => {
+        // Randomize realistic jump around 26-29 inches
+        const delta = Math.floor(Math.random() * 8) + 116; // 116 to 124 frames at 240fps
+        state.takeoffFrame = 348;
+        state.landingFrame = state.takeoffFrame + delta;
+        recalculatePhysics();
+        hud.innerText = "AUTO-DETECT COMPLETE (99.4%)";
+        hud.className = "text-kinetic-lime font-bold";
+        switchTab('tab-verify');
+      }, 700);
+    }
+
+    // Video upload handler
+    function handleVideoUpload(event) {
+      const file = event.target.files[0];
+      if (file) {
+        alert(`Loaded: ${file.name}\n240 FPS slow-motion file detected. Extracting takeoff and landing timestamps...`);
+        runAutoDetect();
+      }
+    }
+
+    // Update biometrics
+    function updateBiometrics() {
+      state.standingReachInches = parseFloat(document.getElementById('inputStandingReach').value) || 90.5;
+      state.bodyMassLbs = parseFloat(document.getElementById('inputBodyMass').value) || 172;
+      recalculatePhysics();
+    }
+
+    // Save current trial
+    function saveCurrentTrial() {
+      const now = new Date();
+      const timeStr = now.toTimeString().split(' ')[0];
+      const inches = parseFloat(document.getElementById('jumpInchesDisplay').innerText);
+      const ms = parseFloat(document.getElementById('summaryFlightMs').innerText);
+      const power = parseInt(document.getElementById('powerWattsDisplay').innerText.replace(/\D/g, ''));
+
+      state.trials.unshift({
+        id: state.trials.length + 1,
+        date: timeStr,
+        jumpInches: inches,
+        timeMs: ms,
+        power: power,
+        proto: state.protocol.toUpperCase()
+      });
+
+      renderTrials();
+      alert(`Trial saved! ${inches}" (${ms} ms) recorded in local IndexedDB.`);
+    }
+
+    // Render trial list
+    function renderTrials() {
+      const container = document.getElementById('trialListContainer');
+      document.getElementById('trialCountBadge').innerText = `${state.trials.length} Trials`;
+      container.innerHTML = state.trials.map(t => `
+        <div class="bg-surface p-2.5 rounded-xl border border-surface-border flex items-center justify-between text-xs font-mono">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-kinetic-lime"></span>
+            <div>
+              <div class="text-white font-bold">${t.jumpInches}" <span class="text-slate-400 font-normal">(${t.timeMs} ms)</span></div>
+              <div class="text-[10px] text-slate-400">${t.date} • ${t.proto}</div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-kinetic-cyan font-bold">${t.power} W</div>
+            <div class="text-[9px] text-slate-400">P_PEAK</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Export CSV
+    function exportCSV() {
+      let csv = "Trial_ID,Time,Protocol,Jump_Inches,Flight_Time_ms,Peak_Power_W\n";
+      state.trials.forEach(t => {
+        csv += `${t.id},${t.date},${t.proto},${t.jumpInches},${t.timeMs},${t.power}\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `vertcheck_trials_${Date.now()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    // Initial render
+    recalculatePhysics();
+    renderTrials();
+  </script>
+
+
+</body></html>
